@@ -1,0 +1,72 @@
+import type { ProjectCardData } from '../types/project';
+
+export const sampleProjects: ProjectCardData[] = [
+  {
+    id: 'console',
+    name: '管理台',
+    path: '/Users/hongpengwang/管理台',
+    summaryOneLine: '本地开发作战指挥台，用 AI 快速理解项目并连接到技能与启动动作。',
+    purpose: '把本地项目、Claude/Hermes 技能、AI 分析和终端快捷入口统一到一个桌面 GUI。',
+    detectedType: 'Tauri + React 桌面应用',
+    isGitRepo: false,
+    techStack: ['Tauri', 'React', 'TypeScript', 'SQLite', 'Claude Code'],
+    keyDirectories: [
+      { path: 'src/', reason: '前端路由、组件和 EVA 风格作战指挥台界面。' },
+      { path: 'src-tauri/', reason: '本地扫描、Claude Code 调用、终端启动和持久化。' },
+      { path: 'docs/', reason: '后续沉淀设计说明、实现计划和项目分析。' },
+    ],
+    startupGuess: {
+      command: 'npm run tauri dev',
+      confidence: 'medium',
+      reason: 'Tauri 桌面应用通常通过 CLI 启动开发窗口；当前机器尚未安装 Rust/Cargo。',
+    },
+    importantFiles: ['package.json', 'src/App.tsx', 'src-tauri/tauri.conf.json'],
+    analysisStatus: 'ready',
+    lastScannedAt: '2026-06-22 17:40',
+    lastAnalyzedAt: '2026-06-22 17:45',
+  },
+  {
+    id: 'claude-skills',
+    name: 'Claude 技能库',
+    path: '/Users/hongpengwang/.claude/skills',
+    summaryOneLine: '当前 Claude Code 可见的本地技能库，适合作为技能卡片索引的核心数据源。',
+    purpose: '扫描 SKILL.md 前置元数据，展示技能描述、资源目录和快捷打开入口。',
+    detectedType: '本地技能库',
+    isGitRepo: false,
+    techStack: ['Markdown', 'YAML 前置元数据', 'Claude Code'],
+    keyDirectories: [
+      { path: 'brainstorming/', reason: '项目启动和需求澄清技能，已从 Hermes 复制回来。' },
+      { path: 'github-project-analysis/', reason: 'GitHub 开源项目架构拆解技能。' },
+    ],
+    startupGuess: {
+      command: 'claude /brainstorming',
+      confidence: 'low',
+      reason: '这是技能使用入口，不是传统开发项目启动命令。',
+    },
+    importantFiles: ['*/SKILL.md'],
+    analysisStatus: 'stale',
+    lastScannedAt: '2026-06-22 17:30',
+  },
+  {
+    id: 'hermes-skills',
+    name: 'Hermes 技能库',
+    path: '/Users/hongpengwang/.hermes/skills',
+    summaryOneLine: 'Hermes 的全局技能库，包含分类目录、使用元数据和更多技能模板。',
+    purpose: '为管理台提供技能市场式视图、最近使用状态和技能同步线索。',
+    detectedType: '带使用元数据的技能库',
+    isGitRepo: false,
+    techStack: ['Markdown', 'JSON 元数据', '技能注册表'],
+    keyDirectories: [
+      { path: 'productivity/', reason: 'Notion、Google Workspace、PDF 等生产力技能。' },
+      { path: 'software-development/', reason: '计划、开发和 Claude Code 相关技能。' },
+    ],
+    startupGuess: {
+      command: 'open /Users/hongpengwang/.hermes/skills',
+      confidence: 'medium',
+      reason: '技能库本身无需运行，首要动作是打开、扫描和索引。',
+    },
+    importantFiles: ['.usage.json', '.bundled_manifest', '*/SKILL.md'],
+    analysisStatus: 'pending',
+    lastScannedAt: '2026-06-22 17:32',
+  },
+];
