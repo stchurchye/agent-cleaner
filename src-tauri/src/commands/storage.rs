@@ -236,6 +236,42 @@ pub fn save_skills_cache(app: AppHandle, skills: Value) -> Result<String, String
 }
 
 #[tauri::command]
+pub fn load_settings(app: AppHandle) -> Result<Option<Value>, String> {
+    let connection = open_connection(&app)?;
+    let value: Option<String> = connection
+        .query_row(
+            "select value from app_state where key = 'settings'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| format!("读取设置失败：{}", error))?;
+    match value {
+        Some(raw) => {
+            let parsed = serde_json::from_str(&raw)
+                .map_err(|error| format!("解析设置失败：{}", error))?;
+            Ok(Some(parsed))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, settings: Value) -> Result<String, String> {
+    let connection = open_connection(&app)?;
+    let value = serde_json::to_string(&settings)
+        .map_err(|error| format!("序列化设置失败：{}", error))?;
+    connection
+        .execute(
+            "insert into app_state (key, value, updated_at) values ('settings', ?1, datetime('now')) \
+             on conflict(key) do update set value = excluded.value, updated_at = excluded.updated_at",
+            params![value],
+        )
+        .map_err(|error| format!("写入设置失败：{}", error))?;
+    Ok("设置已保存。".to_string())
+}
+
+#[tauri::command]
 pub fn load_skill_translations(app: AppHandle) -> Result<Option<Value>, String> {
     let connection = open_connection(&app)?;
     let mut statement = connection

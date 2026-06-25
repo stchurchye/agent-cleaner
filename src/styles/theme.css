@@ -1,35 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* fonts */
+  --font-display: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-body: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* palette — warm workshop minimal */
+  --bg: #efe9dd;
+  --bg-panel: #f6f1e7;
+  --bg-panel-2: #e8e1d2;
+  --bg-deep: #e3dcc9;
+
+  --ink: #2d4a3e;
+  --ink-2: #46584c;
+  --text-main: #2d4a3e;
+  --text-muted: #7a8478;
+  --text-faint: #a39c8c;
+
+  --line: #d4cab8;
+  --line-strong: #b8ad97;
+  --grid-line: rgba(45, 74, 62, 0.06);
+
+  --accent: #2d4a3e;
+  --accent-2: #3c6354;
+  --eva-green: #2d4a3e;
+  --eva-green-soft: rgba(45, 74, 62, 0.08);
+
+  --eva-purple: #6b5b3e;
+  --eva-purple-soft: rgba(107, 91, 62, 0.1);
+
+  --eva-orange: #b5562f;
+  --eva-orange-soft: rgba(181, 86, 47, 0.1);
+
+  --ochre: #b5872a;
+  --eva-red: #9c3a26;
+  --eva-red-soft: rgba(156, 58, 38, 0.1);
+
+  --panel-shadow: 0 1px 2px rgba(45, 74, 62, 0.04), 0 6px 20px rgba(45, 74, 62, 0.06);
+  --clip-panel: none;
+
   color: var(--text-main);
-  background: var(--bg-deep);
+  background: var(--bg);
+  font-family: var(--font-body);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  --bg-deep: #08060f;
-  --bg-panel: #151020;
-  --bg-panel-2: #21172f;
-  --bg-panel-3: #2b1b3e;
-  --border-dim: #3b2b55;
-  --border-hot: rgba(124, 58, 237, 0.7);
-  --eva-purple: #7c3aed;
-  --eva-purple-soft: rgba(124, 58, 237, 0.18);
-  --eva-green: #39ff88;
-  --eva-green-soft: rgba(57, 255, 136, 0.16);
-  --eva-orange: #ff8a00;
-  --eva-orange-soft: rgba(255, 138, 0, 0.16);
-  --eva-red: #ff3b5c;
-  --eva-red-soft: rgba(255, 59, 92, 0.16);
-  --eva-cyan: #36dfff;
-  --text-main: #f4efff;
-  --text-muted: #a99bbd;
-  --text-dim: #766b8a;
-  --grid-line: rgba(124, 58, 237, 0.16);
-  --panel-shadow: 0 18px 70px rgba(0, 0, 0, 0.42);
-  --clip-panel: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
-}
-
-* {
-  box-sizing: border-box;
+  --bg-deep: #efe9dd;
 }
 
 html,
@@ -43,32 +60,47 @@ body,
 }
 
 body {
-  min-height: 100vh;
+  height: 100vh;
+  background: var(--bg);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.5;
   overflow: hidden;
-  background: var(--bg-deep);
 }
 
 button,
 input,
-select {
-  font: inherit;
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
 }
 
-button {
-  border: 0;
+a {
+  color: var(--accent);
 }
 
-.mono {
-  font-family: "SFMono-Regular", "Cascadia Code", "Roboto Mono", monospace;
+::selection {
+  background: rgba(45, 74, 62, 0.18);
+  color: var(--ink);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
-  }
+/* scrollbars — warm, thin */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 8px;
+  border: 2px solid var(--bg);
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
 }

@@ -1,12 +1,12 @@
 import type { SkillCardData } from '../types/skill';
 import { skillCategoryLabel } from '../types/skillCategories';
-import { CommandStrip } from './CommandStrip';
 import { HudPanel } from './HudPanel';
 
 type Props = {
   skill: SkillCardData;
   translating?: boolean;
-  onLaunch: (mode: 'claude' | 'codex') => void;
+  onLaunch: () => void;
+  onCopy: () => void;
 };
 
 const sourceLabels: Record<SkillCardData['source'], string> = {
@@ -15,21 +15,22 @@ const sourceLabels: Record<SkillCardData['source'], string> = {
   codex: 'Codex',
 };
 
-export function SkillCard({ skill, translating, onLaunch }: Props) {
+export function SkillCard({ skill, translating, onLaunch, onCopy }: Props) {
   const categoryLabel = skillCategoryLabel(skill.category);
 
   return (
     <HudPanel
       title={skill.name}
       subtitle={`${sourceLabels[skill.source]} / ${categoryLabel}${translating ? ' · 汉化中…' : ''}`}
+      action={
+        <button type="button" className="command-button command-primary skill-launch-button" onClick={onLaunch}>
+          启用
+        </button>
+      }
     >
       <div className="skill-card-body">
         <p className="skill-description">{skill.description}</p>
-
-        <CommandStrip actions={[
-          { label: 'Claude', onClick: () => onLaunch('claude'), tone: 'primary' },
-          { label: 'Codex', onClick: () => onLaunch('codex'), tone: 'primary' },
-        ]} />
+        <button type="button" className="skill-copy-link" onClick={onCopy}>复制</button>
       </div>
     </HudPanel>
   );

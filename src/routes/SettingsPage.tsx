@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import type { AppSettings } from '../types/settings';
 import { HudPanel } from '../components/HudPanel';
+import { PathPickerInput } from '../components/PathPickerInput';
 
 type Props = {
   settings: AppSettings;
   onResetConsole: () => void;
+  onChangeSettings: (next: AppSettings) => void;
 };
 
 const terminalModeText: Record<AppSettings['terminalMode'], string> = {
@@ -11,30 +14,73 @@ const terminalModeText: Record<AppSettings['terminalMode'], string> = {
   embedded: '内嵌终端',
 };
 
-export function SettingsPage({ settings, onResetConsole }: Props) {
+function RootEditor({
+  title,
+  subtitle,
+  roots,
+  onChange,
+  placeholder,
+}: {
+  title: string;
+  subtitle: string;
+  roots: string[];
+  onChange: (next: string[]) => void;
+  placeholder: string;
+}) {
+  const [input, setInput] = useState('');
+
+  const add = () => {
+    const trimmed = input.trim();
+    if (!trimmed || roots.includes(trimmed)) return;
+    onChange([...roots, trimmed]);
+    setInput('');
+  };
+
+  return (
+    <HudPanel title={title} subtitle={subtitle}>
+      <div className="settings-list">
+        {roots.length === 0 ? <div className="detail-row"><span>暂无目录，添加一个开始扫描。</span></div> : null}
+        {roots.map((root) => (
+          <div className="detail-row settings-root-row" key={root}>
+            <strong className="mono">{root}</strong>
+            <button
+              type="button"
+              className="command-button command-danger settings-root-remove"
+              onClick={() => onChange(roots.filter((item) => item !== root))}
+            >
+              删除
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="settings-add-row">
+        <PathPickerInput value={input} onChange={setInput} placeholder={placeholder} />
+        <button type="button" className="command-button command-primary" onClick={add} disabled={!input.trim()}>
+          添加
+        </button>
+      </div>
+    </HudPanel>
+  );
+}
+
+export function SettingsPage({ settings, onResetConsole, onChangeSettings }: Props) {
   return (
     <div className="card-grid">
-      <HudPanel title="项目扫描目录" subtitle="本地项目扫描入口">
-        <div className="settings-list">
-          {settings.projectScanRoots.map((root) => (
-            <div className="detail-row" key={root}>
-              <strong className="mono">{root}</strong>
-              <span>候选项目会在此目录下被发现并生成扫描事实。</span>
-            </div>
-          ))}
-        </div>
-      </HudPanel>
+      <RootEditor
+        title="项目扫描目录"
+        subtitle="本地项目扫描入口"
+        roots={settings.projectScanRoots}
+        placeholder="/Users/hongpengwang/Projects"
+        onChange={(next) => onChangeSettings({ ...settings, projectScanRoots: next })}
+      />
 
-      <HudPanel title="技能扫描目录" subtitle="Claude / Hermes 技能库">
-        <div className="settings-list">
-          {settings.skillRoots.map((root) => (
-            <div className="detail-row" key={root}>
-              <strong className="mono">{root}</strong>
-              <span>扫描 SKILL.md 前置元数据，并合并 Hermes 使用记录。</span>
-            </div>
-          ))}
-        </div>
-      </HudPanel>
+      <RootEditor
+        title="技能扫描目录"
+        subtitle="Claude / Hermes / Codex 技能库"
+        roots={settings.skillRoots}
+        placeholder="/Users/hongpengwang/.claude/skills"
+        onChange={(next) => onChangeSettings({ ...settings, skillRoots: next })}
+      />
 
       <HudPanel title="运行设置" subtitle="分析和启动策略">
         <div className="settings-list">

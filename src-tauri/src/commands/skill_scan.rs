@@ -39,8 +39,7 @@ pub struct SkillScanResult {
 }
 
 #[tauri::command]
-pub fn scan_skills(app: AppHandle, skill_roots: Vec<String>) -> Result<Vec<SkillScanResult>, String> {
-    let translations = load_translations(&app);
+pub fn scan_skills(app: AppHandle, skill_roots: Vec<String>) -> Result<Vec<SkillScanResult>, String> {    let translations = load_translations(&app);
     let mut skills = Vec::new();
 
     for root in skill_roots {
@@ -63,6 +62,41 @@ pub fn scan_skills(app: AppHandle, skill_roots: Vec<String>) -> Result<Vec<Skill
 
     skills.sort_by(|left, right| left.name.cmp(&right.name).then_with(|| left.source.cmp(&right.source)));
     Ok(skills)
+}
+
+#[tauri::command]
+pub fn copy_skill_to(source_path: String, dest_root: String) -> Result<String, String> {
+    let src = Path::new(&source_path);
+    if !src.is_dir() {
+        return Err(format!("源技能目录不存在：{}", source_path));
+    }
+    let name = src
+        .file_name()
+        .and_then(|v| v.to_str())
+        .ok_or_else(|| "无法解析技能名".to_string())?;
+    let dest_root_path = Path::new(&dest_root);
+    fs::create_dir_all(dest_root_path).map_err(|e| format!("创建目标根目录失败：{}", e))?;
+    let dest = dest_root_path.join(name);
+    if dest.exists() {
+        return Err(format!("目标已存在同名技能：{}", dest.display()));
+    }
+    copy_dir_recursive(src, &dest)?;
+    Ok(format!("已复制「{}」到 {}", name, dest.display()))
+}
+
+fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest).map_err(|e| format!("创建目录失败：{}", e))?;
+    for entry in fs::read_dir(src).map_err(|e| format!("读取目录失败：{}", e))?.flatten() {
+        let path = entry.path();
+        let file_name = entry.file_name();
+        let dest_child = dest.join(file_name);
+        if path.is_dir() {
+            copy_dir_recursive(&path, &dest_child)?;
+        } else {
+            fs::copy(&path, &dest_child).map_err(|e| format!("复制文件失败：{}", e))?;
+        }
+    }
+    Ok(())
 }
 
 fn load_translations(app: &AppHandle) -> HashMap<String, String> {

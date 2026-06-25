@@ -1,28 +1,34 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActionDock } from './components/ActionDock';
 import { AppShell } from './components/AppShell';
 import { ProjectEntryDialog, type ProjectEntryMode, type ProjectEntryPayload } from './components/ProjectEntryDialog';
+import { ProjectDetailDialog } from './components/ProjectDetailDialog';
 import { SkillLaunchDialog } from './components/SkillLaunchDialog';
+import { ConfirmDialog, type DialogState } from './components/ConfirmDialog';
+import { SkillCopyDialog } from './components/SkillCopyDialog';
 import { sampleProjects } from './data/sampleProjects';
 import { sampleSettings } from './data/sampleSettings';
 import { sampleSkills } from './data/sampleSkills';
 import { ProjectLibraryPage } from './routes/ProjectLibraryPage';
 import { SettingsPage } from './routes/SettingsPage';
 import { SkillsLibraryPage } from './routes/SkillsLibraryPage';
-import { TerminalPanel } from './components/TerminalPanel';
 import {
+  copySkillTo,
   cloneRepository,
   createFolder,
   discoverProjects,
   launchClaudeCode,
   loadActivity,
   loadProjects,
+  loadSettings,
   loadSkillsCache,
   openFolder,
   openProject,
   runProjectAnalysis,
+  runShellInTerminal,
   saveActivity,
   saveProjects,
+  saveSettings,
   saveSkillsCache,
   scanProject,
   scanSkills,
@@ -33,6 +39,7 @@ import type { ActivityLine } from './types/activity';
 import type { RouteKey } from './types/navigation';
 import type { DiscoveredProject, ProjectAnalysisResult, ProjectCardData, ProjectScanResult } from './types/project';
 import type { ProjectOpenMode } from './services/projectActions';
+import type { AppSettings } from './types/settings';
 import type { SkillCardData } from './types/skill';
 
 const projectsStorageKey = 'local-console.projects.v1';
@@ -137,12 +144,24 @@ function App() {
   const [projects, setProjects] = useState<ProjectCardData[]>(() => readStorage(projectsStorageKey, sampleProjects));
   const [selectedProjectId, setSelectedProjectId] = useState(() => readStorage<ProjectCardData[]>(projectsStorageKey, sampleProjects)[0]?.id ?? '');
   const [entryMode, setEntryMode] = useState<ProjectEntryMode | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(sampleSettings);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [launchSkill, setLaunchSkill] = useState<SkillCardData | null>(null);
-  const [launchMode, setLaunchMode] = useState<'claude' | 'codex'>('claude');
+  const [copySkill, setCopySkill] = useState<SkillCardData | null>(null);
+  const [detailProjectId, setDetailProjectId] = useState<string | null>(null);
+  const detailProject = detailProjectId ? (projects.find((p) => p.id === detailProjectId) ?? null) : null;
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+
+  const confirmDialog = (title: string, message: string) =>
+    new Promise<boolean>((resolve) => setDialog({ kind: 'confirm', title, message, resolve }));
+
+  const alertDialog = (title: string, message: string) =>
+    new Promise<void>((resolve) => setDialog({ kind: 'alert', title, message, resolve: () => resolve() }));
   const [storageLoaded, setStorageLoaded] = useState(false);
   const [skills, setSkills] = useState<SkillCardData[]>(sampleSkills);
   const [translatingSkillIds, setTranslatingSkillIds] = useState<Set<string>>(new Set());
   const [skillCategoryFilter, setSkillCategoryFilter] = useState<string>('all');
+  const [skillSourceFilter, setSkillSourceFilter] = useState<string>('claude');
   const [skillScanMessage, setSkillScanMessage] = useState('正在扫描 Claude / Hermes 技能目录…');
   const [activityByProjectId, setActivityByProjectId] = useState<Record<string, ActivityLine[]>>(() => readStorage(activityStorageKey, {
     [sampleProjects[0]?.id ?? '']: [
@@ -192,6 +211,29 @@ function App() {
 
   useEffect(() => {
     let cancelled = false;
+    loadSettings().then((result) => {
+      if (cancelled) return;
+      if (result.ok && result.data) {
+        setSettings((current) => ({ ...current, ...result.data }));
+      }
+      setSettingsLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    const timer = setTimeout(() => {
+      saveSettings(settings);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [settings, settingsLoaded]);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    let cancelled = false;
 
     async function loadSkills() {
       const cache = await loadSkillsCache();
@@ -201,7 +243,7 @@ function App() {
         setSkillScanMessage(`已从缓存载入 ${cache.data.length} 个技能，正在后台刷新…`);
       }
 
-      const result = await scanSkills(sampleSettings.skillRoots);
+      const result = await scanSkills(settings.skillRoots);
       if (cancelled) return;
 
       if (result.ok) {
@@ -222,12 +264,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  const selectedProject = useMemo(
-    () => projects.find((project) => project.id === selectedProjectId) ?? projects[0],
-    [projects, selectedProjectId],
-  );
+  }, [settingsLoaded]);
 
   const pushActivity = (projectId: string, message: string) => {
     const now = new Date();
@@ -299,7 +336,7 @@ function App() {
   const runClaudeAnalysis = async (projectId: string, path: string) => {
     updateProjectStatus(projectId, 'running');
     pushActivity(projectId, '正在调用本机 Claude Code：读取项目摘要 → 生成轻量项目卡片 JSON。');
-    const result = await runProjectAnalysis(path, sampleSettings.claudeCommand);
+    const result = await runProjectAnalysis(path, settings.claudeCommand);
     if (result.ok) {
       applyProjectAnalysis(projectId, result.data);
       const unknownMessage = result.data.unknowns.length > 0 ? ` 未确定项：${result.data.unknowns.slice(0, 2).join('；')}` : '';
@@ -313,8 +350,8 @@ function App() {
   };
 
   const launchOptions = {
-    claudeCommand: sampleSettings.claudeCommand,
-    terminalApp: sampleSettings.externalTerminalApp,
+    claudeCommand: settings.claudeCommand,
+    terminalApp: settings.externalTerminalApp,
   };
 
   const handleProjectEntry = async (payload: ProjectEntryPayload) => {
@@ -373,14 +410,15 @@ function App() {
     }
   };
 
-  const handleRemoveProject = (project: ProjectCardData) => {
-    setProjects((currentProjects) => {
-      const nextProjects = currentProjects.filter((item) => item.id !== project.id);
-      if (project.id === selectedProjectId) {
-        setSelectedProjectId(nextProjects[0]?.id ?? '');
-      }
-      return nextProjects;
-    });
+  const handleRemoveProject = async (project: ProjectCardData) => {
+    const confirmed = await confirmDialog('移除项目', `确定从管理台移除「${project.name}」吗？\n\n这只会删除管理台里的展示记录，不会删除真实项目文件夹。`);
+    if (!confirmed) return;
+
+    setProjects((currentProjects) => currentProjects.filter((item) => item.id !== project.id));
+    if (project.id === selectedProjectId) {
+      const nextId = projects.find((item) => item.id !== project.id)?.id ?? '';
+      setSelectedProjectId(nextId);
+    }
     setActivityByProjectId((current) => {
       const { [project.id]: _removed, ...rest } = current;
       return rest;
@@ -390,6 +428,14 @@ function App() {
   const handleOpenProject = async (project: ProjectCardData, mode: ProjectOpenMode) => {
     const result = await openProject(project.path, mode, launchOptions);
     pushActivity(project.id, result.message);
+    if (!result.ok) {
+      updateProjectStatus(project.id, 'failed');
+    }
+  };
+
+  const handleRunStartup = async (project: ProjectCardData) => {
+    const result = await runShellInTerminal(project.startupGuess.command, launchOptions);
+    pushActivity(project.id, `启动命令：${result.message}`);
     if (!result.ok) {
       updateProjectStatus(project.id, 'failed');
     }
@@ -419,7 +465,7 @@ function App() {
       for (const skill of pending) {
         setTranslatingSkillIds((current) => new Set(current).add(skill.id));
         try {
-          const result = await translateSkillDescription(skill.name, skill.path, sampleSettings.claudeCommand);
+          const result = await translateSkillDescription(skill.name, skill.path, settings.claudeCommand);
           if (result.ok && result.data) {
             setSkills((current) => current.map((item) => (
               item.id === skill.id ? { ...item, description: result.data } : item
@@ -439,26 +485,51 @@ function App() {
     }
   };
 
-  const handleLaunchInExisting = async (project: ProjectCardData) => {
-    const mode = launchMode;
-    const skillName = launchSkill?.name ?? '技能';
+  const skillRootSource = (root: string): string => {
+    if (root.includes('.codex')) return 'codex';
+    if (root.includes('.hermes')) return 'hermes';
+    return 'claude';
+  };
+
+  const copyTargets = copySkill
+    ? settings.skillRoots
+        .map((root) => ({ source: skillRootSource(root), root }))
+        .filter((t) => t.source !== copySkill.source)
+    : [];
+
+  const handleConfirmCopySkill = async (destRoot: string) => {
+    const skill = copySkill;
+    setCopySkill(null);
+    if (!skill) return;
+    const result = await copySkillTo(skill.path, destRoot);
+    if (result.ok) {
+      await alertDialog('复制成功', result.message);
+      handleRefreshSkills();
+    } else {
+      await alertDialog('复制失败', result.message);
+    }
+  };
+
+  const handleLaunchInExisting = async (project: ProjectCardData, mode: 'claude' | 'codex', message: string) => {
+    const skillName = launchSkill?.name ?? '';
+    const initialPrompt = message.length > 0 ? message : skillName;
     setLaunchSkill(null);
-    const result = await openProject(project.path, mode, launchOptions);
+    const result = await openProject(project.path, mode, launchOptions, initialPrompt);
     pushActivity(project.id, `用「${skillName}」打开 ${mode === 'codex' ? 'Codex' : 'Claude Code'}：${result.message}`);
     if (!result.ok) {
       updateProjectStatus(project.id, 'failed');
     }
   };
 
-  const handleCreateAndLaunch = async (parent: string, folderName: string) => {
-    const mode = launchMode;
-    const skillName = launchSkill?.name ?? '技能';
+  const handleCreateAndLaunch = async (parent: string, folderName: string, mode: 'claude' | 'codex', message: string) => {
+    const skillName = launchSkill?.name ?? '';
+    const initialPrompt = message.length > 0 ? message : skillName;
     const projectPath = normalizePath(parent, folderName);
     setLaunchSkill(null);
 
     const createResult = await createFolder(projectPath);
     if (!createResult.ok) {
-      window.alert(createResult.message);
+      await alertDialog('创建失败', createResult.message);
       return;
     }
 
@@ -482,7 +553,7 @@ function App() {
     setSelectedProjectId(newCard.id);
     pushActivity(newCard.id, `已为「${skillName}」创建工作区：${projectPath}`);
 
-    const launchResult = await openProject(projectPath, mode, launchOptions);
+    const launchResult = await openProject(projectPath, mode, launchOptions, initialPrompt);
     pushActivity(newCard.id, launchResult.message);
     if (!launchResult.ok) {
       updateProjectStatus(newCard.id, 'failed');
@@ -491,7 +562,7 @@ function App() {
 
   const handleRefreshSkills = async () => {
     setSkillScanMessage('正在重新扫描 Claude / Hermes / Codex 技能目录…');
-    const result = await scanSkills(sampleSettings.skillRoots);
+    const result = await scanSkills(settings.skillRoots);
     if (result.ok) {
       const next = result.data.length > 0 ? result.data : sampleSkills;
       setSkills(next);
@@ -534,8 +605,8 @@ function App() {
     }
   };
 
-  const handleResetConsole = () => {
-    const confirmed = window.confirm('确定要把管理台项目记录重置为示例数据吗？这不会删除真实项目文件夹，只清理管理台展示记录。');
+  const handleResetConsole = async () => {
+    const confirmed = await confirmDialog('重置项目记录', '确定要把管理台项目记录重置为示例数据吗？这不会删除真实项目文件夹，只清理管理台展示记录。');
     if (!confirmed) return;
 
     setProjects(sampleProjects);
@@ -548,9 +619,9 @@ function App() {
   };
 
   const handleDiscoverProjects = async () => {
-    const result = await discoverProjects(sampleSettings.projectScanRoots);
+    const result = await discoverProjects(settings.projectScanRoots, settings.skillRoots);
     if (!result.ok) {
-      window.alert(`扫描目录失败：${result.message}`);
+      await alertDialog('扫描失败', `扫描目录失败：${result.message}`);
       return;
     }
     const discovered: DiscoveredProject[] = result.data;
@@ -607,14 +678,13 @@ function App() {
       setProjects((current) => [...newCards, ...current]);
       setSelectedProjectId(newCards[0]?.id ?? '');
     }
-    window.alert(`扫描到 ${discovered.length} 个项目，新增 ${newCards.length} 个${movedCount > 0 ? `，更新 ${movedCount} 个已移动项目路径` : ''}。`);
+    await alertDialog('扫描完成', `扫描到 ${discovered.length} 个项目，新增 ${newCards.length} 个${movedCount > 0 ? `，更新 ${movedCount} 个已移动项目路径` : ''}。`);
   };
 
   const navItems = [
     { key: 'projects' as const, label: '项目库', count: projects.length },
     { key: 'skills' as const, label: '技能库', count: skills.length },
-    { key: 'terminal' as const, label: '终端', count: 0 },
-    { key: 'settings' as const, label: '设置', count: sampleSettings.skillRoots.length + sampleSettings.projectScanRoots.length },
+    { key: 'settings' as const, label: '设置', count: settings.skillRoots.length + settings.projectScanRoots.length },
   ];
 
   const titleMap: Record<RouteKey, { title: string; description: string }> = {
@@ -626,10 +696,6 @@ function App() {
       title: '技能库',
       description: 'Claude / Hermes 技能的统一索引和使用状态。',
     },
-    terminal: {
-      title: '内嵌终端',
-      description: '在管理台内直接进入所选项目的 Claude Code 现场会话。',
-    },
     settings: {
       title: '设置',
       description: '扫描根目录、Claude Code 命令、终端偏好和主题边界。',
@@ -637,6 +703,13 @@ function App() {
   };
 
   const quickActions = [
+    {
+      title: '添加本地项目',
+      description: '手动添加已有文件夹，包括空的或还没内容的新项目目录。',
+      buttonLabel: '选择文件夹',
+      tone: 'green' as const,
+      onClick: () => setEntryMode('local'),
+    },
     {
       title: '拉取 GitHub 项目',
       description: '粘贴仓库地址后先新建目标文件夹，再 clone、登记和后续分析。',
@@ -688,10 +761,13 @@ function App() {
           <section className="scroll-area">
             <ProjectLibraryPage
               projects={projects}
-              selectedProjectId={selectedProjectId}
-              activityByProjectId={activityByProjectId}
-              onSelectProject={setSelectedProjectId}
+              onSelectProject={(id) => {
+                setSelectedProjectId(id);
+                const target = projects.find((p) => p.id === id);
+                if (target) setDetailProjectId(target.id);
+              }}
               onOpenProject={handleOpenProject}
+              onRunStartup={handleRunStartup}
               onOpenFolder={handleOpenFolder}
               onRemoveProject={handleRemoveProject}
             />
@@ -706,36 +782,63 @@ function App() {
               translatingIds={translatingSkillIds}
               filter={skillCategoryFilter}
               onFilterChange={setSkillCategoryFilter}
+              sourceFilter={skillSourceFilter}
+              onSourceFilterChange={setSkillSourceFilter}
               onRefresh={handleRefreshSkills}
-              onLaunchSkill={(skill, mode) => {
-                setLaunchSkill(skill);
-                setLaunchMode(mode);
-              }}
+              onLaunchSkill={setLaunchSkill}
+              onCopySkill={setCopySkill}
             />
-          </section>
-        ) : null}
-
-        {activeRoute === 'terminal' ? (
-          <section className="scroll-area">
-            <TerminalPanel project={selectedProject} claudeCommand={sampleSettings.claudeCommand} />
           </section>
         ) : null}
 
         {activeRoute === 'settings' ? (
           <section className="scroll-area">
-            <SettingsPage settings={sampleSettings} onResetConsole={handleResetConsole} />
+            <SettingsPage
+              settings={settings}
+              onResetConsole={handleResetConsole}
+              onChangeSettings={setSettings}
+            />
           </section>
         ) : null}
       </main>
 
       <ProjectEntryDialog mode={entryMode} onClose={() => setEntryMode(null)} onSubmit={handleProjectEntry} />
+      <ProjectDetailDialog
+        project={detailProject}
+        activityLines={detailProject ? (activityByProjectId[detailProject.id] ?? []) : []}
+        onClose={() => setDetailProjectId(null)}
+        onOpenProject={(mode) => {
+          if (detailProject) {
+            handleOpenProject(detailProject, mode);
+            setDetailProjectId(null);
+          }
+        }}
+        onOpenFolder={() => {
+          if (detailProject) {
+            handleOpenFolder(detailProject);
+            setDetailProjectId(null);
+          }
+        }}
+        onRemove={() => {
+          if (detailProject) {
+            handleRemoveProject(detailProject);
+            setDetailProjectId(null);
+          }
+        }}
+      />
       <SkillLaunchDialog
         skill={launchSkill}
-        mode={launchMode}
         projects={projects}
         onClose={() => setLaunchSkill(null)}
         onLaunchExisting={handleLaunchInExisting}
         onCreateAndLaunch={handleCreateAndLaunch}
+      />
+      <ConfirmDialog state={dialog} onClose={(value) => { dialog?.resolve(value); setDialog(null); }} />
+      <SkillCopyDialog
+        skill={copySkill}
+        targets={copyTargets}
+        onClose={() => setCopySkill(null)}
+        onCopy={handleConfirmCopySkill}
       />
     </AppShell>
   );

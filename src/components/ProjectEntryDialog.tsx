@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PathPickerInput } from './PathPickerInput';
 
 export type ProjectEntryMode = 'local' | 'github' | 'new';
 
@@ -138,7 +139,7 @@ export function ProjectEntryDialog({ mode, onClose, onSubmit }: Props) {
           {mode === 'local' ? (
             <label>
               <span>项目文件夹路径</span>
-              <input value={path} onChange={(event) => setPath(event.target.value)} placeholder="/Users/hongpengwang/Projects/my-app" required />
+              <PathPickerInput value={path} onChange={setPath} placeholder="/Users/hongpengwang/Projects/my-app" required />
             </label>
           ) : null}
 
@@ -150,7 +151,7 @@ export function ProjectEntryDialog({ mode, onClose, onSubmit }: Props) {
               </label>
               <label>
                 <span>目标父目录</span>
-                <input value={targetParent} onChange={(event) => setTargetParent(event.target.value)} placeholder="/Users/hongpengwang/Projects" required />
+                <PathPickerInput value={targetParent} onChange={setTargetParent} placeholder="/Users/hongpengwang/Projects" required />
               </label>
               <label>
                 <span>新建文件夹名</span>
@@ -171,7 +172,7 @@ export function ProjectEntryDialog({ mode, onClose, onSubmit }: Props) {
             <>
               <label>
                 <span>目标父目录</span>
-                <input value={targetParent} onChange={(event) => setTargetParent(event.target.value)} placeholder="/Users/hongpengwang/Projects" required />
+                <PathPickerInput value={targetParent} onChange={setTargetParent} placeholder="/Users/hongpengwang/Projects" required />
               </label>
               <label>
                 <span>新建文件夹名</span>

@@ -12,6 +12,7 @@
   "app": {
     "windows": [
       {
+        "label": "main",
         "title": "本地 Skill 和项目管理台",
         "width": 1440,
         "height": 920,

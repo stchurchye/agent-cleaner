@@ -1,1 +1,1 @@
-export type RouteKey = 'projects' | 'skills' | 'terminal' | 'settings';
+export type RouteKey = 'projects' | 'skills' | 'settings';

@@ -1,24 +1,21 @@
 import type { ProjectCardData } from '../types/project';
-import type { ActivityLine } from '../types/activity';
 import { EmptyState } from '../components/EmptyState';
 import { ProjectCard } from '../components/ProjectCard';
 
 type Props = {
   projects: ProjectCardData[];
-  selectedProjectId: string;
-  activityByProjectId: Record<string, ActivityLine[]>;
   onSelectProject: (projectId: string) => void;
   onOpenProject: (project: ProjectCardData, mode: 'claude' | 'codex') => void;
+  onRunStartup: (project: ProjectCardData) => void;
   onOpenFolder: (project: ProjectCardData) => void;
   onRemoveProject: (project: ProjectCardData) => void;
 };
 
 export function ProjectLibraryPage({
   projects,
-  selectedProjectId,
-  activityByProjectId,
   onSelectProject,
   onOpenProject,
+  onRunStartup,
   onOpenFolder,
   onRemoveProject,
 }: Props) {
@@ -32,10 +29,9 @@ export function ProjectLibraryPage({
         <ProjectCard
           key={project.id}
           project={project}
-          selected={project.id === selectedProjectId}
-          activityLines={activityByProjectId[project.id]}
           onSelect={() => onSelectProject(project.id)}
           onOpenProject={(mode) => onOpenProject(project, mode)}
+          onRunStartup={() => onRunStartup(project)}
           onOpenFolder={() => onOpenFolder(project)}
           onRemove={() => onRemoveProject(project)}
         />

@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type { ActivityLine } from '../types/activity';
+import type { AppSettings } from '../types/settings';
 import type { DiscoveredProject, ProjectAnalysisResult, ProjectCardData, ProjectScanResult } from '../types/project';
 import type { SkillCardData } from '../types/skill';
 
@@ -50,8 +51,8 @@ export function scanProject(path: string) {
   return callDataCommand<ProjectScanResult>('scan_project', { path }, `扫描项目 ${path}`);
 }
 
-export function discoverProjects(scanRoots: string[]) {
-  return callDataCommand<DiscoveredProject[]>('discover_projects', { scanRoots }, '扫描目录发现项目');
+export function discoverProjects(scanRoots: string[], excludeRoots: string[]) {
+  return callDataCommand<DiscoveredProject[]>('discover_projects', { scanRoots, excludeRoots }, '扫描目录发现项目');
 }
 
 export function runProjectAnalysis(path: string, claudeCommand?: string) {
@@ -64,6 +65,10 @@ export function scanSkills(skillRoots: string[]) {
 
 export function translateSkillDescription(skillName: string, skillPath: string, claudeCommand?: string) {
   return callDataCommand<string>('translate_skill_description', { skillName, skillPath, claudeCommand }, '调用 Claude 生成中文技能简介');
+}
+
+export function copySkillTo(sourcePath: string, destRoot: string) {
+  return callCommand('copy_skill_to', { sourcePath, destRoot }, `复制技能到 ${destRoot}`);
 }
 
 export function loadProjects() {
@@ -90,20 +95,12 @@ export function saveSkillsCache(skills: SkillCardData[]) {
   return callCommand('save_skills_cache', { skills }, '保存技能缓存到 SQLite');
 }
 
-export function openTerminal(path: string, claudeCommand?: string) {
-  return callDataCommand<string>('open_terminal', { path, claudeCommand }, `在管理台内嵌终端打开 ${path}`);
+export function loadSettings() {
+  return callDataCommand<AppSettings | null>('load_settings', {}, '读取设置');
 }
 
-export function writeTerminal(sessionId: string, data: string) {
-  return callCommand('write_terminal', { sessionId, data }, '向终端写入输入');
-}
-
-export function resizeTerminal(sessionId: string, cols: number, rows: number) {
-  return callCommand('resize_terminal', { sessionId, cols, rows }, '调整终端尺寸');
-}
-
-export function closeTerminal(sessionId: string) {
-  return callCommand('close_terminal', { sessionId }, '关闭终端会话');
+export function saveSettings(settings: AppSettings) {
+  return callCommand('save_settings', { settings }, '保存设置到 SQLite');
 }
 
 export function validateProjectFolder(path: string) {
@@ -128,12 +125,20 @@ export function launchClaudeCode(path: string, options: LaunchOptions = {}) {
 
 export type ProjectOpenMode = 'claude' | 'codex' | 'xcode';
 
-export function openProject(path: string, mode: ProjectOpenMode, options: LaunchOptions = {}) {
+export function openProject(path: string, mode: ProjectOpenMode, options: LaunchOptions = {}, initialPrompt?: string) {
   const label = mode === 'xcode' ? 'Xcode' : (mode === 'codex' ? 'Codex' : (options.claudeCommand || 'Claude Code'));
   return callCommand(
     'open_project',
-    { path, mode, claudeCommand: options.claudeCommand, terminalApp: options.terminalApp },
+    { path, mode, claudeCommand: options.claudeCommand, terminalApp: options.terminalApp, initialPrompt },
     `用 ${label} 打开 ${path}`,
+  );
+}
+
+export function runShellInTerminal(shellCommand: string, options: LaunchOptions = {}) {
+  return callCommand(
+    'run_shell_in_terminal',
+    { shellCommand, terminalApp: options.terminalApp },
+    `在终端执行 ${shellCommand}`,
   );
 }
 

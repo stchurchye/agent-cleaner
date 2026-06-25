@@ -15,16 +15,17 @@ pub struct DiscoveredProject {
 }
 
 #[tauri::command]
-pub fn discover_projects(scan_roots: Vec<String>) -> Result<Vec<DiscoveredProject>, String> {
+pub fn discover_projects(scan_roots: Vec<String>, exclude_roots: Vec<String>) -> Result<Vec<DiscoveredProject>, String> {
     let mut found: Vec<DiscoveredProject> = Vec::new();
     let mut seen: std::collections::HashSet<PathBuf> = std::collections::HashSet::new();
+    let excludes: Vec<PathBuf> = exclude_roots.iter().map(PathBuf::from).collect();
 
     for root in scan_roots {
         let root_path = PathBuf::from(&root);
         if !root_path.is_dir() {
             continue;
         }
-        walk_for_projects(&root_path, &root_path, 0, &mut found, &mut seen);
+        walk_for_projects(&root_path, &root_path, 0, &mut found, &mut seen, &excludes);
         if found.len() >= DISCOVERY_MAX_RESULTS {
             break;
         }
@@ -34,12 +35,17 @@ pub fn discover_projects(scan_roots: Vec<String>) -> Result<Vec<DiscoveredProjec
     Ok(found)
 }
 
+fn is_under_any(path: &Path, excludes: &[PathBuf]) -> bool {
+    excludes.iter().any(|ex| path.starts_with(ex))
+}
+
 fn walk_for_projects(
     root: &Path,
     current: &Path,
     depth: usize,
     found: &mut Vec<DiscoveredProject>,
     seen: &mut std::collections::HashSet<PathBuf>,
+    excludes: &[PathBuf],
 ) {
     if found.len() >= DISCOVERY_MAX_RESULTS || depth > DISCOVERY_MAX_DEPTH {
         return;
@@ -64,6 +70,10 @@ fn walk_for_projects(
         if is_ignored_for_discovery(name) {
             continue;
         }
+        // 排除技能目录（在 skillRoots 下，或自身含 SKILL.md）
+        if is_under_any(&path, excludes) || path.join("SKILL.md").exists() {
+            continue;
+        }
 
         // 该目录本身是项目？
         if is_project_dir(&path) && seen.insert(path.clone()) {
@@ -85,7 +95,7 @@ fn walk_for_projects(
         }
 
         if depth < DISCOVERY_MAX_DEPTH {
-            walk_for_projects(root, &path, depth + 1, found, seen);
+            walk_for_projects(root, &path, depth + 1, found, seen, excludes);
         }
     }
 }

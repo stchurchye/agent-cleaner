@@ -58,8 +58,16 @@ pub fn open_project(
     mode: String,
     claude_command: Option<String>,
     terminal_app: Option<String>,
+    initial_prompt: Option<String>,
 ) -> Result<String, String> {
     ensure_directory(&path, "项目路径")?;
+
+    let prompt_suffix = |base: &str| -> String {
+        match &initial_prompt {
+            Some(p) if !p.trim().is_empty() => format!("{} {}", base.trim(), shell_quote(p.trim())),
+            _ => base.trim().to_string(),
+        }
+    };
 
     match mode.as_str() {
         "claude" => {
@@ -69,14 +77,14 @@ pub fn open_project(
             let terminal = terminal_app
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "Terminal".to_string());
-            run_in_terminal(&path, &command, &terminal)?;
+            run_in_terminal(&path, &prompt_suffix(&command), &terminal)?;
             Ok(format!("已在 {} 中用 Claude Code 打开：{}", terminal, path))
         }
         "codex" => {
             let terminal = terminal_app
                 .filter(|value| !value.trim().is_empty())
                 .unwrap_or_else(|| "Terminal".to_string());
-            run_in_terminal(&path, "codex", &terminal)?;
+            run_in_terminal(&path, &prompt_suffix("codex"), &terminal)?;
             Ok(format!("已在 {} 中用 Codex 打开：{}", terminal, path))
         }
         "xcode" => {
@@ -93,6 +101,28 @@ pub fn open_project(
         }
         other => Err(format!("未知的打开方式：{}", other)),
     }
+}
+
+#[tauri::command]
+pub fn run_shell_in_terminal(
+    shell_command: String,
+    terminal_app: Option<String>,
+) -> Result<String, String> {
+    let terminal = terminal_app
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "Terminal".to_string());
+    let script = terminal_script(&terminal, shell_command.trim())?;
+
+    let status = Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .status()
+        .map_err(|error| format!("启动终端失败：{}", error))?;
+
+    if !status.success() {
+        return Err(format!("启动终端失败，退出码：{}", status));
+    }
+    Ok("已在终端中执行启动命令。".to_string())
 }
 
 fn run_in_terminal(path: &str, command: &str, terminal: &str) -> Result<(), String> {
